@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Street Volley 3D — first-touch volleys under floodlights</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a1024;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: #fff; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .hidden { display: none !important; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Scoreboard: big, readable, always on screen during play. */
+  #scoreboard { position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: stretch; gap: 0; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.25); }
+  #scoreboard .team { display: flex; align-items: center; gap: 12px; padding: 8px 18px;
+    background: rgba(10,16,36,.85); font-weight: 800; letter-spacing: .06em; }
+  #scoreboard .team-name { font-size: 22px; }
+  #scoreboard .score { font-size: 44px; line-height: 1; font-weight: 900; color: #f2c200; min-width: 44px; text-align: center; }
+  #scoreboard .clock { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #f2c200; color: #0a1024; padding: 6px 20px; }
+  #scoreboard .clock #clock { font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  #scoreboard .clock #phase-label { font-size: 11px; font-weight: 800; letter-spacing: .12em; margin-top: 3px; }
+
+  #banner { position: absolute; top: 30%; left: 50%; transform: translate(-50%,-50%);
+    font-size: 96px; font-weight: 900; letter-spacing: .04em; color: #f2c200;
+    text-shadow: 0 0 30px rgba(242,194,0,.65), 0 4px 0 #7a6200, 0 8px 24px rgba(0,0,0,.6); }
+  #subbanner { position: absolute; top: calc(30% + 64px); left: 50%; transform: translateX(-50%);
+    font-size: 26px; font-weight: 700; letter-spacing: .1em; color: #fff;
+    text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+
+  #stamina-wrap { position: absolute; left: 18px; bottom: 18px; width: 220px; }
+  .stamina-label, .charge-label { font-size: 13px; font-weight: 800; letter-spacing: .12em; margin-bottom: 5px;
+    text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+  .stamina-bar, .charge-bar { height: 12px; border-radius: 6px; background: rgba(255,255,255,.18);
+    border: 1px solid rgba(255,255,255,.35); overflow: hidden; }
+  #stamina-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#37c978,#a8e063); }
+  #charge-wrap { margin-top: 10px; }
+  #charge-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#f2c200,#ff5a3c); }
+  #hint { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+    font-size: 14px; font-weight: 600; letter-spacing: .03em; color: rgba(255,255,255,.85);
+    background: rgba(10,16,36,.6); padding: 8px 16px; border-radius: 20px; white-space: nowrap; }
+
+  /* Title menu. */
+  #menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, rgba(6,10,28,.82) 0%, rgba(6,10,28,.55) 45%, rgba(6,10,28,.88) 100%);
+    pointer-events: auto; text-align: center; padding: 20px; }
+  .menu-kicker { font-size: 14px; font-weight: 800; letter-spacing: .35em; color: #f2c200; margin-bottom: 10px; }
+  #menu h1 { font-size: 84px; line-height: .95; margin: 0 0 12px; font-weight: 900; letter-spacing: .02em;
+    text-shadow: 0 6px 0 rgba(0,0,0,.35), 0 0 44px rgba(242,194,0,.35); }
+  #menu h1 span { color: #f2c200; }
+  .tagline { font-size: 19px; max-width: 640px; margin: 0 0 22px; color: rgba(255,255,255,.92); }
+  .menu-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; justify-content: center; }
+  .menu-label { font-size: 12px; font-weight: 800; letter-spacing: .2em; color: rgba(255,255,255,.65); margin-right: 6px; }
+  .menu-detail { font-size: 14px; color: rgba(255,255,255,.75); margin-left: 8px; }
+  .chip { pointer-events: auto; cursor: pointer; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08);
+    color: #fff; font-size: 15px; font-weight: 800; letter-spacing: .05em; padding: 9px 16px; border-radius: 8px; }
+  .chip:hover { border-color: #f2c200; }
+  .chip.selected { background: #f2c200; border-color: #f2c200; color: #0a1024; }
+  .team-chip { border-left: 8px solid var(--kit, #fff); }
+  #start-btn { pointer-events: auto; cursor: pointer; margin-top: 10px; font-size: 26px; font-weight: 900; letter-spacing: .08em;
+    color: #0a1024; background: #f2c200; border: none; border-radius: 12px; padding: 16px 54px;
+    box-shadow: 0 6px 0 #7a6200, 0 12px 32px rgba(0,0,0,.5); }
+  #start-btn:hover { filter: brightness(1.08); }
+  #start-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #7a6200; }
+  .menu-controls { font-size: 14px; color: rgba(255,255,255,.7); margin-top: 20px; }
+
+  #result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(6,10,28,.72); text-align: center; }
+  .result-title { font-size: 76px; font-weight: 900; color: #f2c200; text-shadow: 0 4px 0 rgba(0,0,0,.4); }
+  .result-line { font-size: 26px; font-weight: 700; margin-top: 8px; }
+  .result-stats { font-size: 18px; color: rgba(255,255,255,.85); margin-top: 14px; }
+  .result-hint { font-size: 15px; color: rgba(255,255,255,.65); margin-top: 22px; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Street Volley 3D: five-a-side street soccer under floodlights"></canvas>
+<div id="hud"></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
